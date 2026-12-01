@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeColumnFilters,
   buildTable,
   columnOutline,
   delimiterFor,
@@ -13,6 +14,7 @@ import {
   pageFor,
   pageRows,
   pagerState,
+  pruneColumnFilters,
   rowPosition,
   rowStatus,
   sortRows,
@@ -139,6 +141,24 @@ describe("filterRows (S13 search)", () => {
 
   it("shows every row for an empty box", () => {
     expect(filterRows(table.rows, "   ")).toEqual([0, 1, 2]);
+  });
+
+  it("applies per-column filters with AND and combines them with the global query", () => {
+    const t = buildTable([
+      ["hotel", "universo", "note"],
+      ["MPJM", "Solo 11713 (Gold)", "opera 5"],
+      ["MPJM", "Ambos", "opera 5"],
+      ["CUN", "Solo 11713 (Gold)", "migrado"],
+    ]);
+    expect(activeColumnFilters({ 0: " mpjm ", 1: "   ", 2: "OPERA" })).toEqual([
+      [0, "mpjm"],
+      [2, "opera"],
+    ]);
+    expect(filterRows(t.rows, "", { 0: "mpjm" })).toEqual([0, 1]);
+    expect(filterRows(t.rows, "", { 0: "mpjm", 1: "11713" })).toEqual([0]);
+    expect(filterRows(t.rows, "migrado", { 1: "11713" })).toEqual([2]);
+    expect(filterRows(t.rows, "", { 99: "anything" })).toEqual([]);
+    expect(pruneColumnFilters({ 0: "mpjm", 1: "  ", 3: "gone" }, 2)).toEqual({ 0: "mpjm" });
   });
 });
 

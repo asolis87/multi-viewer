@@ -27,6 +27,30 @@ export interface SortState {
   dir: SortDir;
 }
 
+/** Sparse map of 0-based column index → raw filter input text. */
+export type ColumnFilters = Readonly<Record<number, string>>;
+
+export function activeColumnFilters(filters?: ColumnFilters): Array<[number, string]> {
+  if (!filters) return [];
+  const out: Array<[number, string]> = [];
+  for (const [key, raw] of Object.entries(filters)) {
+    const col = Number(key);
+    const term = raw.trim().toLowerCase();
+    if (Number.isInteger(col) && col >= 0 && term) out.push([col, term]);
+  }
+  return out;
+}
+
+/** Drop blank entries and column indices that no longer exist after a live reload. */
+export function pruneColumnFilters(filters: ColumnFilters, columnCount: number): Record<number, string> {
+  const next: Record<number, string> = {};
+  for (const [key, raw] of Object.entries(filters)) {
+    const col = Number(key);
+    if (Number.isInteger(col) && col >= 0 && col < columnCount && raw.trim()) next[col] = raw;
+  }
+  return next;
+}
+
 export function isEmptyCell(value: string): boolean {
   return value.trim() === "";
 }
@@ -63,12 +87,16 @@ export function nextSort(sort: SortState | null, col: number): SortState | null 
   return sort.dir === "ascending" ? { col, dir: "descending" } : null;
 }
 
-/** Indices (file order) of the rows with a cell containing the trimmed query, case-insensitive. */
-export function filterRows(rows: readonly (readonly string[])[], query: string): number[] {
+/** Indices (file order) of the rows matching every active column filter and the global search query. */
+export function filterRows(rows: readonly (readonly string[])[], query: string, filters?: ColumnFilters): number[] {
   const q = query.trim().toLowerCase();
+  const cols = activeColumnFilters(filters);
   const out: number[] = [];
   for (let i = 0; i < rows.length; i++) {
-    if (!q || rows[i]!.some((cell) => cell.toLowerCase().includes(q))) out.push(i);
+    const row = rows[i]!;
+    if (cols.length && !cols.every(([col, term]) => (row[col] ?? "").toLowerCase().includes(term))) continue;
+    if (q && !row.some((cell) => cell.toLowerCase().includes(q))) continue;
+    out.push(i);
   }
   return out;
 }
@@ -121,9 +149,9 @@ export function sortRows(table: CsvTable, indices: readonly number[], sort: Sort
   });
 }
 
-/** Every shown row (file indices): filtered by the search, then sorted. */
-export function viewRows(table: CsvTable, query: string, sort: SortState | null): number[] {
-  return sortRows(table, filterRows(table.rows, query), sort);
+/** Every shown row (file indices): filtered by search and column filters, then sorted. */
+export function viewRows(table: CsvTable, query: string, sort: SortState | null, filters?: ColumnFilters): number[] {
+  return sortRows(table, filterRows(table.rows, query, filters), sort);
 }
 
 /** Number of pages for `shown` rows; at least one. */
