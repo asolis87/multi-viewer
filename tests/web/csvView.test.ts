@@ -70,15 +70,15 @@ afterAll(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
-function render() {
+function render(content = `name,amount\n${"long ".repeat(100)}needle,42`, onstatus: (text: string | null) => void = () => {}) {
   component = runtime.mount(runtime.CsvView, {
     target,
     props: {
-      content: `name,amount\n${"long ".repeat(100)}needle,42`,
+      content,
       name: "data.csv",
       label: "data.csv",
       manual: false,
-      onoutline: () => {}, onactive: () => {}, onstatus: () => {}, onannounce: () => {},
+      onoutline: () => {}, onactive: () => {}, onstatus, onannounce: () => {},
     },
   });
   runtime.flushSync();
@@ -190,5 +190,110 @@ describe("CSV wrap text", () => {
     expect(cell.classList.contains("has-hidden-current")).toBe(false);
     click(wrapButton());
     expect(cell.classList.contains("has-hidden-current")).toBe(true);
+  });
+});
+
+describe("CSV row inspector layout", () => {
+  it("stacks column labels above values at full inspector width so long headers never crush values", () => {
+    render("Very long column header name,Value\nfirst,MPJM: reserva de Opera 5 previa a la migración");
+    table().querySelector<HTMLTableRowElement>("tbody tr")!.click();
+    runtime.flushSync();
+    const kv = target.querySelector<HTMLElement>(".inspector .kv")!;
+    expect(getComputedStyle(kv).gridTemplateColumns).toBe("minmax(0px, 1fr)");
+    expect(kv.querySelector("dt")?.textContent).toBe("Very long column header name");
+    expect(kv.querySelector("dd")?.textContent).toBe("first");
+  });
+});
+
+describe("CSV column filter row", () => {
+  const sample = [
+    "hotel,universo,estado",
+    "MPJM,Solo 11713 (Gold),pendiente",
+    "MPJM,Ambos,ok",
+    "CUN,Solo 11713 (Gold),ok",
+  ].join("\n");
+
+  function filterButton(): HTMLButtonElement {
+    const btn = target.querySelector<HTMLButtonElement>("button.filter-btn");
+    if (!btn) throw new Error("Filters button is missing");
+    return btn;
+  }
+
+  function colInput(col: number): HTMLInputElement {
+    const input = target.querySelectorAll<HTMLInputElement>("tr.filter-row input.col-filter")[col];
+    if (!input) throw new Error(`Filter input for col ${col} is missing`);
+    return input;
+  }
+
+  function typeIn(input: HTMLInputElement, value: string) {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    runtime.flushSync();
+  }
+
+  it("toggles a per-column filter row, intersects active filters with AND, and clears cleanly", () => {
+    let status: string | null = null;
+    render(sample, (s) => (status = s));
+    expect(filterButton().getAttribute("aria-pressed")).toBe("false");
+    expect(target.querySelector("tr.filter-row")).toBeNull();
+    expect(status).toBe("3 of 3 rows");
+
+    click(filterButton());
+    expect(filterButton().getAttribute("aria-pressed")).toBe("true");
+    const inputs = target.querySelectorAll<HTMLInputElement>("tr.filter-row input.col-filter");
+    expect(inputs).toHaveLength(3);
+    expect(inputs[0]?.getAttribute("aria-label")).toBe("Filter hotel");
+
+    // Filter col 0 (hotel = mpjm) -> 2 rows
+    typeIn(colInput(0), "mpjm");
+    expect(table().querySelectorAll("tbody tr[data-row]")).toHaveLength(2);
+    expect(status).toBe("2 of 3 rows");
+
+    // Filter col 1 (universo = 11713) -> AND intersection -> 1 row
+    typeIn(colInput(1), "11713");
+    expect(table().querySelectorAll("tbody tr[data-row]")).toHaveLength(1);
+    expect(status).toBe("1 of 3 rows");
+    expect(filterButton().textContent).toContain("2");
+
+    // Hiding the filter row preserves active filters and keeps Clear filters accessible
+    click(filterButton());
+    expect(target.querySelector("tr.filter-row")).toBeNull();
+    expect(table().querySelectorAll("tbody tr[data-row]")).toHaveLength(1);
+    const clearBtn = [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Clear filters")!;
+    expect(clearBtn).toBeTruthy();
+
+    click(clearBtn);
+    expect(table().querySelectorAll("tbody tr[data-row]")).toHaveLength(3);
+    expect(status).toBe("3 of 3 rows");
+  });
+
+  it("Escape clears only the focused column filter without closing an open inspector", () => {
+    render(sample);
+    table().querySelector<HTMLTableRowElement>("tbody tr[data-row='0']")!.click();
+    runtime.flushSync();
+    expect(target.querySelector(".csv-view")?.classList.contains("has-inspector")).toBe(true);
+
+    click(filterButton());
+    const input = colInput(0);
+    typeIn(input, "mpjm");
+    expect(table().querySelectorAll("tbody tr[data-row]")).toHaveLength(2);
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    runtime.flushSync();
+    expect(input.value).toBe("");
+    expect(table().querySelectorAll("tbody tr[data-row]")).toHaveLength(3);
+    expect(target.querySelector(".csv-view")?.classList.contains("has-inspector")).toBe(true);
+  });
+
+  it("shows a filter empty state with Clear filters when column filters hide every row", () => {
+    render(sample);
+    click(filterButton());
+    typeIn(colInput(0), "does-not-exist");
+    const empty = table().querySelector("tbody td.none")!;
+    expect(empty.textContent).toContain("No rows match the active filters.");
+    const clearBtn = empty.querySelector<HTMLButtonElement>("button")!;
+    expect(clearBtn.textContent?.trim()).toBe("Clear filters");
+    click(clearBtn);
+    expect(table().querySelectorAll("tbody tr[data-row]")).toHaveLength(3);
   });
 });

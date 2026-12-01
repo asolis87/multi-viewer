@@ -106,7 +106,7 @@ main:focus { outline: none; }
 /* Markdown — reading direction "Serif" (S15; design/mview-reading/02-serif.html, its Values panel).
    Font size and line height live on .md, never on body, so the shell and the other views keep 14px/1.5.
    Wide blocks (design/mview-md-width/01-wide-blocks.html): prose keeps the --col reading measure, while tables,
-   code blocks and diagrams take the full width of the panel. Review mode bounds .md with its own 800px column. */
+   code blocks and diagrams take the full width of the panel. Review mode keeps a fluid column up to 1120px beside the rail. */
 .md { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --col: 720px;
   padding: 32px 40px 80px; overflow-wrap: break-word; font-family: var(--serif); font-size: 19px; line-height: 32.3px; }
 .md > :first-child { margin-top: 0; }
@@ -132,6 +132,8 @@ main:focus { outline: none; }
 .md pre code { background: none; border: 0; padding: 0; font-size: inherit; }
 .md table { border-collapse: collapse; width: fit-content; max-width: 100%; font-family: var(--font); font-size: 15px; line-height: 22.5px; background: var(--surface); border: 1px solid var(--border); margin: 0 0 22px; display: block; overflow-x: auto; }
 .md th, .md td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.md td { overflow-wrap: anywhere; }
+.md table code { font-size: 0.9em; overflow-wrap: anywhere; }
 .md tr:last-child td { border-bottom: 0; }
 .md th { background: var(--surface-2); font-weight: 600; font-size: 13px; color: var(--muted); }
 .md a { color: var(--accent); }
@@ -240,13 +242,21 @@ mark.is-current { background: var(--accent); color: var(--accent-ink); box-shado
 .csv-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
 .grid-scroll { flex: 1; overflow: auto; min-height: 0; background: var(--surface);
   scroll-padding-top: var(--target); /* rows revealed by ↑/↓ or sort stay below the sticky header */ }
+.grid-scroll.has-filters { scroll-padding-top: calc(var(--target) + 37px); }
 .t { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 13.5px; background: var(--surface); }
 .t th, .t td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .t th { position: sticky; top: 0; z-index: 2; padding: 0; background: var(--surface-2); font-weight: 600; font-size: 12px; color: var(--muted); }
+.t thead tr:first-child th { height: var(--target); }
+.t tr.filter-row th { top: calc(var(--target) + 1px); padding: 4px 6px; background: var(--surface-2); font-weight: 400; }
+.col-filter { width: 100%; min-width: 72px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: 12px var(--font); }
+.col-filter::placeholder { color: var(--muted); }
+.col-filter:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.t tr.filter-row th.has-filter .col-filter { border-color: var(--accent); background: var(--accent-soft); }
 .t td.num, .t th.num { text-align: right; }
 .t td.num { font-variant-numeric: tabular-nums; }
 .t .cell { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
-.wrap-text-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.wrap-text-btn[aria-pressed="true"], .filter-btn[aria-pressed="true"], .filter-btn.has-filters { background: var(--accent-soft); border-color: var(--accent); }
+.filter-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .t.is-wrapped td { max-width: 384px; vertical-align: top; white-space: normal; }
 .t.is-wrapped td .cell { max-width: 360px; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
 .th-btn { display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--target); padding: 0 12px; border: 0; background: none;
@@ -280,9 +290,10 @@ th.num .th-btn { justify-content: flex-end; }
 .ins-close { min-width: var(--target); min-height: var(--target); border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted);
   font-size: 16px; line-height: 1; cursor: pointer; }
 .ins-close:hover { background: var(--surface-2); color: var(--text); }
-.csv-view .kv { grid-template-columns: minmax(64px, max-content) 1fr; }
-.csv-view .kv dt { overflow-wrap: anywhere; }
-.csv-view .kv dd { word-break: normal; overflow-wrap: anywhere; white-space: pre-wrap; }
+.csv-view .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.csv-view .kv dt { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.csv-view .kv dd { margin: 0 0 10px; word-break: normal; overflow-wrap: anywhere; white-space: pre-wrap; }
+.csv-view .kv dd:last-child { margin-bottom: 0; }
 .csv-view .ins-note { margin: 0; }
 
 /* Error states (Mermaid parse error, JSON parse error, load error) */
@@ -416,11 +427,11 @@ th.num .th-btn { justify-content: flex-end; }
   box-shadow: inset 3px 0 var(--warn); border-radius: 6px; font-size: 13px; color: var(--text); }
 .notice svg { width: 16px; height: 16px; color: var(--warn); flex: none; }
 
-.doc-wrap { position: relative; display: grid; grid-template-columns: 800px 320px; column-gap: 28px; align-items: start; padding-right: 24px; }
+.doc-wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1120px) 320px; column-gap: 28px; align-items: start; padding-right: 24px; }
 
-/* Block comment controls: one row per block start, beside the text column. */
+/* Block comment controls: one row per block start, beside each block (positioned by ReviewView.measureRows on wide screens). */
 .ctl-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.ctl-row { position: absolute; left: 766px; display: flex; align-items: center; gap: 4px; height: 32px; }
+.ctl-row { position: absolute; left: 0; display: flex; align-items: center; gap: 4px; height: 32px; }
 .blk-btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 6px;
   background: var(--surface); color: var(--muted); cursor: pointer; opacity: 0; }
 .blk-btn svg { width: 16px; height: 16px; }

@@ -2,6 +2,7 @@
   import { onDestroy, tick, untrack } from "svelte";
   import { parseCsv } from "../../shared/csv.js";
   import {
+    activeColumnFilters,
     buildTable,
     cellMatches,
     columnOutline,
@@ -13,6 +14,7 @@
     pageFor,
     pageRows,
     pagerState,
+    pruneColumnFilters,
     rowPosition,
     rowStatus,
     viewRows,
@@ -49,6 +51,8 @@
   }
 
   let wrapText = $state(readWrapText());
+  let showFilters = $state(false);
+  let colFilters = $state<Record<number, string>>({});
   let query = $state("");
   let sort = $state<SortState | null>(null);
   let target = $state<number | null>(null);
@@ -63,8 +67,10 @@
   let page = $state(0);
 
   const q = $derived(query.trim());
+  const activeFilters = $derived(activeColumnFilters(colFilters));
+  const activeFilterCount = $derived(activeFilters.length);
   /** Every shown row (file indices), filtered then sorted. */
-  const view = $derived(viewRows(table, query, sort));
+  const view = $derived(viewRows(table, query, sort, colFilters));
   /** The rows drawn: the current page only. */
   const drawn = $derived(pageRows(view, page));
   const drawnSet = $derived(new Set(drawn));
@@ -79,14 +85,16 @@
   });
   const shownRow = $derived(shown === null ? null : (table.rows[shown] ?? null));
 
-  // Live reload: drop a sort or column highlight that points past the new columns.
+  // Live reload: drop a sort, highlight or column filter that points past the new columns.
   $effect.pre(() => {
     const width = table.columns.length;
     if (sort && sort.col >= width) sort = null;
     if (target !== null && target >= width) target = null;
+    const current = untrack(() => colFilters);
+    if (Object.keys(current).some((k) => Number(k) >= width)) colFilters = pruneColumnFilters(current, width);
   });
 
-  /** Search and sort last seen by the page effect: a change resets the page when nothing is selected. */
+  /** Search, column filters and sort last seen by the page effect: a change resets the page when nothing is selected. */
   let seenKey: string | null = null;
 
   // The page follows the selected row (↑/↓, sort, search, live reload); without one, a search or sort
@@ -96,7 +104,8 @@
   $effect.pre(() => {
     const list = view;
     const sel = selected;
-    const key = `${q}\u0000${sort ? `${sort.col}:${sort.dir}` : ""}`;
+    const filterKey = activeFilters.map(([c, v]) => `${c}=${v}`).join("\u0001");
+    const key = `${q}\u0000${filterKey}\u0000${sort ? `${sort.col}:${sort.dir}` : ""}`;
     const changed = seenKey !== null && key !== seenKey;
     seenKey = key;
     const before = untrack(() => page);
@@ -158,6 +167,31 @@
   function clearSearch() {
     query = "";
     searchEl?.focus();
+  }
+
+  function toggleFilters() {
+    showFilters = !showFilters;
+  }
+
+  function setColFilter(col: number, value: string) {
+    if (value) colFilters = { ...colFilters, [col]: value };
+    else {
+      const next = { ...colFilters };
+      delete next[col];
+      colFilters = next;
+    }
+  }
+
+  function clearFilters() {
+    colFilters = {};
+  }
+
+  function onFilterKeydown(e: KeyboardEvent, col: number) {
+    if (e.key === "Escape" && (colFilters[col] ?? "")) {
+      e.preventDefault();
+      e.stopPropagation();
+      setColFilter(col, "");
+    }
   }
 
   function toggleWrapText() {
@@ -337,8 +371,14 @@
         </div>
       {/if}
       <button class="btn wrap-text-btn" type="button" aria-pressed={wrapText} onclick={toggleWrapText}>Wrap text</button>
+      <button class="btn filter-btn" class:has-filters={activeFilterCount > 0} type="button" aria-pressed={showFilters} onclick={toggleFilters}>
+        Filters{#if activeFilterCount > 0}<span class="filter-badge">{activeFilterCount}</span>{/if}
+      </button>
+      {#if activeFilterCount > 0}
+        <button class="btn" type="button" onclick={clearFilters}>Clear filters</button>
+      {/if}
     </div>
-    <div class="grid-scroll" bind:this={scrollEl}>
+    <div class="grid-scroll" class:has-filters={showFilters} bind:this={scrollEl}>
       <table class="t" class:is-wrapped={wrapText} id="csv-table">
         <caption class="sr">{caption}</caption>
         <thead>
@@ -354,6 +394,25 @@
               </th>
             {/each}
           </tr>
+          {#if showFilters}
+            <tr class="filter-row">
+              {#each table.columns as column, i (i)}
+                {@const val = colFilters[i] ?? ""}
+                <th scope="col" class:has-filter={val.trim().length > 0}>
+                  <input
+                    class="col-filter"
+                    type="search"
+                    value={val}
+                    aria-label="Filter {column}"
+                    placeholder="Filter…"
+                    autocomplete="off"
+                    oninput={(e) => setColFilter(i, e.currentTarget.value)}
+                    onkeydown={(e) => onFilterKeydown(e, i)}
+                  />
+                </th>
+              {/each}
+            </tr>
+          {/if}
         </thead>
         <!-- Rows are selected by click, Enter/Space and ↑/↓ (delegated to the body). -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
@@ -363,7 +422,13 @@
           {:else if !view.length}
             <tr>
               <td class="none" colspan={table.columns.length}>
-                No rows match “{q}”.<button class="btn" type="button" onclick={clearSearch}>Clear search</button>
+                {#if q && activeFilterCount > 0}
+                  No rows match “{q}” and the active filters.<button class="btn" type="button" onclick={clearSearch}>Clear search</button><button class="btn" type="button" onclick={clearFilters}>Clear filters</button>
+                {:else if activeFilterCount > 0}
+                  No rows match the active filters.<button class="btn" type="button" onclick={clearFilters}>Clear filters</button>
+                {:else}
+                  No rows match “{q}”.<button class="btn" type="button" onclick={clearSearch}>Clear search</button>
+                {/if}
               </td>
             </tr>
           {/if}
