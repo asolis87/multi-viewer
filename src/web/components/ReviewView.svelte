@@ -13,6 +13,7 @@
     blockLines,
     blocksFor,
     contentKey,
+    controlLeft,
     deleteDraft,
     lineLabel,
     placeFloating,
@@ -52,6 +53,7 @@
   interface Row {
     key: number;
     top: number;
+    left: number;
     start: number;
     end: number;
   }
@@ -137,17 +139,20 @@
 
   function measureRows() {
     if (!article || !wrap) return;
-    const top0 = wrap.getBoundingClientRect().top;
+    const wrapRect = wrap.getBoundingClientRect();
+    const articleRight = article.getBoundingClientRect().right;
     const out: Row[] = [];
     rowOf = new WeakMap();
     for (const b of article.querySelectorAll<HTMLElement>(BLOCK)) {
       const r = b.getBoundingClientRect();
       if (!r.height) continue;
-      const top = r.top - top0;
+      const top = r.top - wrapRect.top;
+      const edge = b.tagName === "TR" ? (b.closest("table") ?? b).getBoundingClientRect().right : r.right;
+      const left = controlLeft(edge, wrapRect.left, articleRight);
       const same = out.find((x) => Math.abs(x.top - top) < 6);
       // Nested blocks starting on the same row (an item and its paragraph): the innermost wins.
-      if (same) Object.assign(same, blockLines(b));
-      rowOf.set(b, same ? same.key : out.push({ key: out.length, top, ...blockLines(b) }) - 1);
+      if (same) Object.assign(same, blockLines(b), { left: Math.max(same.left, left) });
+      rowOf.set(b, same ? same.key : out.push({ key: out.length, top, left, ...blockLines(b) }) - 1);
     }
     rows = out;
   }
@@ -400,7 +405,7 @@
   {#if !sent}
     <div class="ctl-layer">
       {#each rows as row (row.key)}
-        <div class="ctl-row" class:is-hover={row.key === hoverRow} style:top="{row.top}px">
+        <div class="ctl-row" class:is-hover={row.key === hoverRow} style:top="{row.top}px" style:left={wide ? `${row.left}px` : undefined}>
           <button
             class="blk-btn"
             type="button"

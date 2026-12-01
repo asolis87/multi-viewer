@@ -106,7 +106,7 @@ main:focus { outline: none; }
 /* Markdown — reading direction "Serif" (S15; design/mview-reading/02-serif.html, its Values panel).
    Font size and line height live on .md, never on body, so the shell and the other views keep 14px/1.5.
    Wide blocks (design/mview-md-width/01-wide-blocks.html): prose keeps the --col reading measure, while tables,
-   code blocks and diagrams take the full width of the panel. Review mode bounds .md with its own 800px column. */
+   code blocks and diagrams take the full width of the panel. Review mode keeps a fluid column up to 1120px beside the rail. */
 .md { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --col: 720px;
   padding: 32px 40px 80px; overflow-wrap: break-word; font-family: var(--serif); font-size: 19px; line-height: 32.3px; }
 .md > :first-child { margin-top: 0; }
@@ -132,6 +132,8 @@ main:focus { outline: none; }
 .md pre code { background: none; border: 0; padding: 0; font-size: inherit; }
 .md table { border-collapse: collapse; width: fit-content; max-width: 100%; font-family: var(--font); font-size: 15px; line-height: 22.5px; background: var(--surface); border: 1px solid var(--border); margin: 0 0 22px; display: block; overflow-x: auto; }
 .md th, .md td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.md td { overflow-wrap: anywhere; }
+.md table code { font-size: 0.9em; overflow-wrap: anywhere; }
 .md tr:last-child td { border-bottom: 0; }
 .md th { background: var(--surface-2); font-weight: 600; font-size: 13px; color: var(--muted); }
 .md a { color: var(--accent); }
@@ -416,11 +418,11 @@ th.num .th-btn { justify-content: flex-end; }
   box-shadow: inset 3px 0 var(--warn); border-radius: 6px; font-size: 13px; color: var(--text); }
 .notice svg { width: 16px; height: 16px; color: var(--warn); flex: none; }
 
-.doc-wrap { position: relative; display: grid; grid-template-columns: 800px 320px; column-gap: 28px; align-items: start; padding-right: 24px; }
+.doc-wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1120px) 320px; column-gap: 28px; align-items: start; padding-right: 24px; }
 
-/* Block comment controls: one row per block start, beside the text column. */
+/* Block comment controls: one row per block start, beside each block (positioned by ReviewView.measureRows on wide screens). */
 .ctl-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.ctl-row { position: absolute; left: 766px; display: flex; align-items: center; gap: 4px; height: 32px; }
+.ctl-row { position: absolute; left: 0; display: flex; align-items: center; gap: 4px; height: 32px; }
 .blk-btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 6px;
   background: var(--surface); color: var(--muted); cursor: pointer; opacity: 0; }
 .blk-btn svg { width: 16px; height: 16px; }

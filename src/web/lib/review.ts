@@ -341,6 +341,17 @@ export interface Box {
 }
 
 /**
+ * Horizontal offset inside `.doc-wrap` for a block's comment button: right beside the block,
+ * clamped inside the article's column so wide tables never push it into the margin rail.
+ */
+export function controlLeft(blockRight: number, wrapLeft: number, articleRight: number): number {
+  const gap = 6;
+  const buttonWidth = 28;
+  const maxLeft = Math.max(0, articleRight - wrapLeft - buttonWidth - gap);
+  return Math.max(0, Math.min(Math.round(blockRight - wrapLeft + gap), maxLeft));
+}
+
+/**
  * Where a floating element (selection trigger, comment popover) goes: 8px below the anchor and
  * inside `bounds` (the scroll area), or above the anchor when it does not fit below.
  */

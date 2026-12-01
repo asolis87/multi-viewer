@@ -9,6 +9,7 @@ import {
   buildSubmission,
   clearDrafts,
   contentKey,
+  controlLeft,
   decisionFor,
   deleteDraft,
   draftKey,
@@ -313,5 +314,21 @@ describe("floating trigger and popover placement", () => {
   it("goes above when there is no room below", () => {
     expect(placeFloating({ left: 100, top: 700, right: 300, bottom: 720 }, { width: 380, height: 200 }, bounds)).toEqual({ left: 100, top: 492 });
     expect(placeFloating({ left: 100, top: 50, right: 300, bottom: 700 }, { width: 380, height: 200 }, bounds).top).toBe(8);
+  });
+});
+
+describe("block comment button placement", () => {
+  it("sits beside prose and wide tables, clamped inside the article column", () => {
+    // Prose block (720px + 40px padding) inside an 1120px column stays beside the prose edge.
+    expect(controlLeft(760, 0, 1120)).toBe(766);
+    // Wide table (1000px + 40px padding) shifts the button right beside the table.
+    expect(controlLeft(1040, 0, 1120)).toBe(1046);
+    // Overflowing table is clamped inside the column so it never collides with the rail.
+    expect(controlLeft(1400, 0, 1120)).toBe(1086);
+    // Non-zero wrap offset (e.g. 260px sidebar open) is subtracted properly.
+    expect(controlLeft(1300, 260, 1380)).toBe(1046);
+    // Narrow column clamps cleanly without going negative.
+    expect(controlLeft(600, 0, 600)).toBe(566);
+    expect(controlLeft(20, 0, 20)).toBe(0);
   });
 });
